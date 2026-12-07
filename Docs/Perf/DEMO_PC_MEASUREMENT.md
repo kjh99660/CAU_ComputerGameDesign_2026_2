@@ -12,6 +12,7 @@
 | Combat Vfx Pooling | 베기·타격·궁극기 파티클을 재사용하지 않고 재생 종료 시 파괴한다. 동시 표시 상한은 그대로다. |
 | Non Alloc Hit Queries | 같은 범위·레이어로 검사하되 매번 새 Collider 배열을 받는다. |
 | Srp Batcher | 현재 URP 에셋의 배처를 일시적으로 끈다. 체크를 다시 켜거나 씬을 나가면 에셋의 원래 설정으로 돌아간다. |
+| Realtime Light Limit | 포인트·스폿 조명을 모두 원래 밝기와 그림자로 되돌린다. 켜져 있으면 카메라 화면에 닿는 조명 중 가까운 `Realtime Light Count`개(기본 5, provisional)만 남기고 나머지는 `Realtime Light Fade Seconds`(기본 0.25초, provisional) 동안 흐려지며 꺼진다. 그림자는 남은 조명만 드리운다. 방향광(달빛)은 건드리지 않는다. Play 중에 바꿔도 바로 반영된다. |
 
 공유 길찾기, 물리 등록부, 오디오 음성 제한, 특수 연출 풀, HUD 및 측정 오버레이 갱신은 그대로 유지한다. 자동 벤치마크의 기본 검색 방식은 기존대로 공간 분할이므로 전수 검색을 재려면 기존 `-rebootBenchmarkSearch brute` 인자를 사용한다.
 

@@ -20,19 +20,49 @@ public class SwordFollowBlend : MonoBehaviour
     public float blendSpeed = 12f;
     public bool drawn;                              // 발도 상태 (이벤트로 변경)
 
-    public void SetDrawn(bool value) { drawn = value; }   // Animation Event용
-    public void Draw() { drawn = true; }
-    public void Sheathe() { drawn = false; }
+    public void SetDrawn(bool value) { if (value) Draw(); else Sheathe(); }   // Animation Event용
+    public void Draw() { drawn = true; sheathePending = false; }
+
+    // Attack1은 Draw 후 약 0.095초 만에 Sheathe가 오는데 손까지 가는 블렌드는 1/blendSpeed(0.083초)가 걸린다.
+    // 프레임이 낮으면 칼이 손에 닿기 전에(같은 프레임이면 뽑히기도 전에) 넣기가 시작되어, 칼이 안 보이거나
+    // 칼집↔손 중간 각도로 뒤집힌 채 들어간다. 아직 손에 닿지 않았다면 한 프레임은 손에 쥔 모습을 보여 준 뒤 넣는다.
+    public void Sheathe()
+    {
+        if (drawn && handWeight < 1f) sheathePending = true;
+        else drawn = false;
+    }
+
+    // 라운드 초기화용: 블렌드 없이 즉시 칼집에 넣은 상태로 만든다.
+    public void ResetSheathed()
+    {
+        drawn = false;
+        sheathePending = false;
+        handWeight = 0f;
+    }
 
     public float sizeRatio = 1f;
     private bool simulationActive = true;
+    private bool sheathePending;
 
     public void SetSimulationActive(bool value) { simulationActive = value; }
+
+    // 한 프레임만큼 블렌드를 진행한다. (LateUpdate가 호출, 테스트에서도 직접 호출)
+    public void Step(float deltaTime)
+    {
+        if (sheathePending)
+        {
+            sheathePending = false;
+            drawn = false;
+            handWeight = 1f;
+            return;
+        }
+        handWeight = Mathf.MoveTowards(handWeight, drawn ? 1f : 0f, blendSpeed * deltaTime);
+    }
 
     void LateUpdate()
     {
         if (simulationActive)
-            handWeight = Mathf.MoveTowards(handWeight, drawn ? 1f : 0f, blendSpeed * Time.deltaTime);
+            Step(Time.deltaTime);
 
         // 1) 손 기준 (기존 방식)
         Vector3 handPos = myRightHand.position + (refWeapon.position - refRightHand.position) * sizeRatio;

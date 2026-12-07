@@ -13,7 +13,6 @@ public class SwordEventRelay : MonoBehaviour, IPlayerPresentation
 
     public void ResetPresentation()
     {
-        sword.Sheathe();
-        sword.handWeight = 0f;
+        sword.ResetSheathed();
     }
 }
