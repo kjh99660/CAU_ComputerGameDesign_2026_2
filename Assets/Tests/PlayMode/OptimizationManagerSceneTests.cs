@@ -126,6 +126,47 @@ public sealed class OptimizationManagerSceneTests
         }
     }
 
+    [UnityTest]
+    public IEnumerator RealtimeLightLimitKeepsFiveLocalLightsInTheCityAndTheToggleRestoresThem()
+    {
+        yield return TestScenes.Load(TestScenes.NeonCity);
+        var manager = OptimizationManager.Instance;
+        Assert.That(manager, Is.Not.Null);
+        yield return null;
+        yield return null;
+
+        Light[] lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+        int local = 0, lit = 0, shadowed = 0;
+        foreach (Light light in lights)
+        {
+            if (light.type == LightType.Directional)
+            {
+                Assert.That(light.enabled, Is.True, "Directional lights are never limited.");
+                continue;
+            }
+            local++;
+            if (light.enabled) lit++;
+            if (light.shadows != LightShadows.None) shadowed++;
+        }
+        Assert.That(local, Is.GreaterThan(60));
+        Assert.That(lit, Is.EqualTo(5));
+        Assert.That(shadowed, Is.LessThanOrEqualTo(5));
+
+        Set(manager, "realtimeLightLimit", false);
+        yield return null;
+        yield return null;
+        lit = 0;
+        shadowed = 0;
+        foreach (Light light in lights)
+        {
+            if (light.type == LightType.Directional) continue;
+            if (light.enabled) lit++;
+            if (light.shadows != LightShadows.None) shadowed++;
+        }
+        Assert.That(lit, Is.EqualTo(local));
+        Assert.That(shadowed, Is.EqualTo(6));
+    }
+
     private static void Set(OptimizationManager manager, string field, bool value)
     {
         var serialized = new SerializedObject(manager);

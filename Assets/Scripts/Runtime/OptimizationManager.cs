@@ -12,6 +12,10 @@ public sealed class OptimizationManager : MonoBehaviour
     [SerializeField] private bool combatVfxPooling = true;
     [SerializeField] private bool nonAllocHitQueries = true;
     [SerializeField] private bool srpBatcher = true;
+    // Only the local lights nearest to what the camera shows stay realtime; the rest fade out (provisional values).
+    [SerializeField] private bool realtimeLightLimit = true;
+    [SerializeField, Min(0)] private int realtimeLightCount = 5;
+    [SerializeField, Min(0f)] private float realtimeLightFadeSeconds = 0.25f;
 
     public static OptimizationManager Instance { get; private set; }
     public static bool SpatialPartitioning => Instance == null || Instance.spatialPartitioning;
@@ -22,6 +26,8 @@ public sealed class OptimizationManager : MonoBehaviour
 
     private UniversalRenderPipelineAsset _overriddenPipeline;
     private bool _originalBatcher;
+    private readonly RealtimeLightLimiter _lightLimiter = new RealtimeLightLimiter();
+    private Camera _camera;
 
     private void OnEnable()
     {
@@ -53,10 +59,23 @@ public sealed class OptimizationManager : MonoBehaviour
         GraphicsSettings.useScriptableRenderPipelineBatching = false;
     }
 
+    // After the camera has been placed for this frame. Unscaled time: the fade also runs while the game is paused.
+    private void LateUpdate()
+    {
+        if (!realtimeLightLimit)
+        {
+            _lightLimiter.Restore();
+            return;
+        }
+        if (_camera == null) _camera = Camera.main;
+        _lightLimiter.Tick(_camera, realtimeLightCount, realtimeLightFadeSeconds, Time.unscaledDeltaTime);
+    }
+
     private void OnDisable()
     {
         if (Instance != this) return;
         RestoreBatcher();
+        _lightLimiter.Restore();
         Instance = null;
     }
 
