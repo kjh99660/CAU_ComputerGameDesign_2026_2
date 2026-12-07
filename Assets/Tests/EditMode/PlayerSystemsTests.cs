@@ -66,6 +66,63 @@ public sealed class PlayerSystemsTests
             Assert.IsNotNull(swordData.FindProperty(reference).objectReferenceValue, reference);
     }
 
+    // Attack1 keeps the sword out for about 0.095 s (Draw 0.167 s, Sheathe 0.233 s, state speed 0.7) while the blend to
+    // the hand takes 1 / blendSpeed = 0.083 s. At a low frame rate Sheathe used to arrive before the sword reached the
+    // hand (or in the frame of Draw), so the sword was never seen in the hand and went back at a half-blended angle.
+    [TestCase(1f / 144f)]
+    [TestCase(1f / 60f)]
+    [TestCase(1f / 30f)]
+    [TestCase(1f / 20f)]
+    [TestCase(1f / 8f)]
+    public void SwordReachesTheHandBeforeItIsSheathedAtAnyFrameRate(float frame)
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents("Assets/Prefabs/Character/Player.prefab");
+        try
+        {
+            MonoBehaviour relay = System.Array.Find(root.GetComponents<MonoBehaviour>(), c => c is IPlayerPresentation && c.GetType().Name == "SwordEventRelay");
+            var sword = (MonoBehaviour)relay.GetType().GetField("sword").GetValue(relay);
+            System.Type type = sword.GetType();
+            System.Func<float> weight = () => (float)type.GetField("handWeight").GetValue(sword);
+            System.Func<bool> drawn = () => (bool)type.GetField("drawn").GetValue(sword);
+            System.Action<string> call = name => type.GetMethod(name, System.Type.EmptyTypes).Invoke(sword, null);
+            System.Action step = () => type.GetMethod("Step").Invoke(sword, new object[] { frame });
+
+            const float drawAt = 0.16666667f / 0.7f;
+            const float sheatheAt = 0.23333333f / 0.7f;
+            float peak = 0f;
+            float previous = 0f;
+            int frames = Mathf.CeilToInt(1.5f / frame);
+            for (int i = 1; i <= frames; i++)
+            {
+                // Animation events fire before LateUpdate, in clip order, in the frame their time is crossed.
+                float before = (i - 1) * frame;
+                float now = i * frame;
+                if (before < drawAt && now >= drawAt) call("Draw");
+                if (before < sheatheAt && now >= sheatheAt) call("Sheathe");
+                step();
+                peak = Mathf.Max(peak, weight());
+                previous = weight();
+            }
+
+            Assert.AreEqual(1f, peak, 0.0001f, "The sword must be shown fully in the hand for at least one frame.");
+            Assert.IsFalse(drawn());
+            Assert.AreEqual(0f, previous, 0.0001f, "The sword must end up back in the sheath.");
+
+            // A reset during the draw puts the sword away at once and leaves nothing pending.
+            call("Draw");
+            step();
+            call("Sheathe");
+            ((IPlayerPresentation)relay).ResetPresentation();
+            step();
+            Assert.IsFalse(drawn());
+            Assert.AreEqual(0f, weight());
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+
     [Test]
     public void CharacterTestKeepsStandaloneAnimationControls()
     {
