@@ -17,7 +17,7 @@ public class SwordFollowBlend : MonoBehaviour
 
     [Header("전환")]
     [Range(0f, 1f)] public float handWeight = 0f;  // 0=칼집 기준, 1=손 기준
-    public float blendSpeed = 12f;
+    public float blendSpeed = 1000f;
     public bool drawn;                              // 발도 상태 (이벤트로 변경)
 
     public void SetDrawn(bool value) { if (value) Draw(); else Sheathe(); }   // Animation Event용
